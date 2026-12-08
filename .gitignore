@@ -1,0 +1,40 @@
+# --- LaTeX / Overleaf Build Artifacts ---
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
+*.xdv
+
+# --- Python & Data Analysis ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# --- Arduino / C++ Build Output ---
+*.o
+*.obj
+*.elf
+*.hex
+*.bin
+*.eep
+build/
+
+# --- OS & Editor Temp Files ---
+.DS_Store
+Thumbs.db
+*~
+*.swp
+.vscode/
