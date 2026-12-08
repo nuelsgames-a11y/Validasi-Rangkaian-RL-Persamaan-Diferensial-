@@ -1,127 +1,165 @@
-"""
-Validasi Model PDB (ODE) Orde Satu Rangkaian RL terhadap Data Arduino Nano.
+from __future__ import annotations
 
-Membaca data hasil pencuplikan respons undak (time_us, voltage_V), menghitung
-solusi analitik tegangan pada resistor sensor V_R(t), mencocokkan parameter
-eksperimental (L dan konstanta waktu tau), lalu menyimpan grafik validasi.
-"""
-
+import argparse
 from pathlib import Path
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 from scipy.optimize import curve_fit
 
-# --- 1. Parameter Rangkaian & Kalibrasi Multimeter ---
-CSV_PATH = Path("data/rl_step.csv")
-PLOT_OUT_PATH = Path("analysis/rl_ode_validation.png")
 
-V_STEP = 4.80        # Tegangan HIGH pin D2 terukur saat terhubung USB (Volt)
-R_EXT = 330.0        # Resistansi resistor sensor terukur (Ohm)
-R_WINDING = 15.0     # Resistansi DC lilitan induktor terukur (Ohm)
-R_PIN = 25.0         # Estimasi resistansi internal pin GPIO Arduino Nano (~25 Ohm)
-L_NOMINAL = 0.100    # Induktansi nominal dalam Henry (contoh: 0.100 H = 100 mH)
-
-R_TOTAL = R_EXT + R_WINDING + R_PIN
-
-
-# --- 2. Solusi Analitik PDB Orde Satu ---
-# Persamaan PDB: L * (di/dt) + R_total * i(t) = V_step, dengan i(0) = 0
-# Tegangan terukur pada R_ext: V_R(t) = i(t) * R_ext
-def analytical_vr(t_sec: np.ndarray, inductance_h: float) -> np.ndarray:
-    """Menghitung V_R(t) analitik untuk input undak pada t >= 0."""
-    tau = inductance_h / R_TOTAL
-    return V_STEP * (R_EXT / R_TOTAL) * (1.0 - np.exp(-t_sec / tau))
-
-
-def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float]:
-    """Menghitung Root Mean Square Error (RMSE) dan koefisien determinasi R^2."""
-    residuals = y_true - y_pred
-    rmse = float(np.sqrt(np.mean(residuals ** 2)))
-    ss_res = float(np.sum(residuals ** 2))
-    ss_tot = float(np.sum((y_true - np.mean(y_true)) ** 2))
-    r2 = 1.0 - (ss_res / ss_tot) if ss_tot > 0 else 1.0
-    return rmse, r2
+def rl_step_voltage_model(
+    t_s: np.ndarray,
+    v_step: float,
+    tau_s: float,
+    v_offset: float,
+    r_ext_ohm: float,
+    r_coil_ohm: float,
+) -> np.ndarray:
+    """Analytical first-order RL step voltage across sense resistor R_ext."""
+    r_total = max(r_ext_ohm + r_coil_ohm, 1e-6)
+    divider_gain = r_ext_ohm / r_total
+    tau_safe = max(tau_s, 1e-12)
+    return v_offset + v_step * divider_gain * (1.0 - np.exp(-t_s / tau_safe))
 
 
 def load_capture_csv(csv_path: Path) -> tuple[np.ndarray, np.ndarray]:
-    """Memuat kolom time_us dan voltage_V dari file CSV hasil Serial Monitor."""
-    if not csv_path.exists():
-        raise FileNotFoundError(
-            f"File CSV tidak ditemukan di '{csv_path}'. "
-            "Simpan output Serial Monitor (time_us,voltage_V) ke lokasi tersebut terlebih dahulu."
+    """Load CSV containing time_us (or time_s) and voltage_V (or voltage_mV)."""
+    df = pd.read_csv(csv_path)
+
+    if "time_s" in df.columns:
+        t_s = df["time_s"].to_numpy(dtype=float)
+    elif "time_us" in df.columns:
+        t_s = df["time_us"].to_numpy(dtype=float) * 1e-6
+    else:
+        raise ValueError("CSV must include a 'time_us' or 'time_s' column.")
+
+    if "voltage_V" in df.columns:
+        v_meas = df["voltage_V"].to_numpy(dtype=float)
+    elif "voltage_mV" in df.columns:
+        v_meas = df["voltage_mV"].to_numpy(dtype=float) / 1000.0
+    else:
+        raise ValueError("CSV must include a 'voltage_V' or 'voltage_mV' column.")
+
+    valid = np.isfinite(t_s) & np.isfinite(v_meas)
+    t_s = t_s[valid]
+    v_meas = v_meas[valid]
+
+    if len(t_s) < 5:
+        raise ValueError("Need at least 5 valid data rows for ODE validation.")
+
+    t_s = t_s - t_s[0]
+    return t_s, v_meas
+
+
+def validate_rl_ode(
+    t_s: np.ndarray,
+    v_meas: np.ndarray,
+    r_ext_ohm: float = 330.0,
+    r_coil_ohm: float = 0.0,
+    l_henry_nominal: float | None = None,
+    v_step_nominal: float = 3.3,
+) -> dict[str, float | None]:
+    """Fit first-order RL step response and compare against analytical/nominal ODE."""
+    r_total = r_ext_ohm + r_coil_ohm
+    tau_init = (
+        l_henry_nominal / r_total
+        if (l_henry_nominal is not None and l_henry_nominal > 0)
+        else max(float(np.ptp(t_s)) * 0.2, 1e-6)
+    )
+    v0_init = float(v_meas[0])
+    v_step_init = max(float(np.max(v_meas) - v0_init) * (r_total / r_ext_ohm), 0.1)
+
+    p0 = [v_step_init, tau_init, v0_init]
+    bounds = ([0.0, 1e-12, -1.0], [10.0, 10.0, 3.3])
+
+    def _fit_fn(t: np.ndarray, v_step_est: float, tau_est: float, v_off_est: float) -> np.ndarray:
+        return rl_step_voltage_model(
+            t,
+            v_step=v_step_est,
+            tau_s=tau_est,
+            v_offset=v_off_est,
+            r_ext_ohm=r_ext_ohm,
+            r_coil_ohm=r_coil_ohm,
         )
 
-    df = pd.read_csv(csv_path)
-    required_cols = {"time_us", "voltage_V"}
-    if not required_cols.issubset(df.columns):
-        raise ValueError(f"Kolom CSV harus memiliki {required_cols}, ditemukan: {list(df.columns)}")
+    popt, _ = curve_fit(_fit_fn, t_s, v_meas, p0=p0, bounds=bounds, maxfev=10000)
+    v_step_fit, tau_fit, v_offset_fit = [float(x) for x in popt]
 
-    t_sec = df["time_us"].to_numpy(dtype=float) * 1e-6
-    v_meas = df["voltage_V"].to_numpy(dtype=float)
-    return t_sec, v_meas
+    v_fit = _fit_fn(t_s, v_step_fit, tau_fit, v_offset_fit)
+    v_nom = rl_step_voltage_model(
+        t_s,
+        v_step=v_step_nominal,
+        tau_s=tau_init,
+        v_offset=0.0,
+        r_ext_ohm=r_ext_ohm,
+        r_coil_ohm=r_coil_ohm,
+    )
+
+    residuals = v_meas - v_fit
+    rmse_v = float(np.sqrt(np.mean(residuals**2)))
+    ss_res = float(np.sum(residuals**2))
+    ss_tot = float(np.sum((v_meas - np.mean(v_meas)) ** 2))
+    r2 = float(1.0 - ss_res / ss_tot) if ss_tot > 0 else 1.0
+
+    l_fitted_h = tau_fit * r_total
+    l_rel_error_pct = (
+        abs(l_fitted_h - l_henry_nominal) / l_henry_nominal * 100.0
+        if (l_henry_nominal is not None and l_henry_nominal > 0)
+        else None
+    )
+
+    return {
+        "r_ext_ohm": r_ext_ohm,
+        "r_coil_ohm": r_coil_ohm,
+        "r_total_ohm": r_total,
+        "v_step_fitted_V": v_step_fit,
+        "v_offset_fitted_V": v_offset_fit,
+        "tau_fitted_s": tau_fit,
+        "L_fitted_H": l_fitted_h,
+        "L_fitted_mH": l_fitted_h * 1e3,
+        "L_fitted_uH": l_fitted_h * 1e6,
+        "L_nominal_H": l_henry_nominal,
+        "L_rel_error_pct": l_rel_error_pct,
+        "rmse_V": rmse_v,
+        "r2": r2,
+        "v_fit_last_V": float(v_fit[-1]),
+        "v_nom_last_V": float(v_nom[-1]),
+    }
 
 
 def main() -> None:
-    t_sec, v_meas = load_capture_csv(CSV_PATH)
-
-    # Solusi analitik berdasarkan nilai induktansi nominal
-    v_analytical = analytical_vr(t_sec, L_NOMINAL)
-    rmse_nom, r2_nom = compute_metrics(v_meas, v_analytical)
-    tau_nom_ms = (L_NOMINAL / R_TOTAL) * 1e3
-
-    # Pencocokan kurva (curve fit) untuk mendapatkan nilai L & tau efektif dari data
-    popt, _ = curve_fit(
-        analytical_vr,
-        t_sec,
-        v_meas,
-        p0=[L_NOMINAL],
-        bounds=(1e-6, 10.0),
-        maxfev=10000,
+    parser = argparse.ArgumentParser(
+        description="Validate first-order series RL step-response ODE against ESP-32S capture CSV."
     )
-    l_fitted = float(popt[0])
-    v_fitted = analytical_vr(t_sec, l_fitted)
-    rmse_fit, r2_fit = compute_metrics(v_meas, v_fitted)
-    tau_fit_ms = (l_fitted / R_TOTAL) * 1e3
-    tau_err_pct = abs(tau_fit_ms - tau_nom_ms) / tau_nom_ms * 100.0 if tau_nom_ms > 0 else 0.0
+    parser.add_argument("csv_path", type=Path, help="Path to CSV exported from ESP-32S.")
+    parser.add_argument("--r-ext", type=float, default=330.0, help="Sense resistor R_ext in ohms (default: 330).")
+    parser.add_argument("--r-coil", type=float, default=0.0, help="Inductor winding DCR in ohms (default: 0).")
+    parser.add_argument("--l-henry", type=float, default=None, help="Nominal inductance L in henrys (e.g. 0.1 for 100mH).")
+    parser.add_argument("--v-step", type=float, default=3.3, help="Nominal ESP-32S GPIO 25 step voltage in V (default: 3.3).")
+    args = parser.parse_args()
 
-    print("=== Ringkasan Validasi Model PDB Rangkaian RL ===")
-    print(f"R_total                : {R_TOTAL:.2f} Ohm")
-    print(f"Tau Analitik (Nominal) : {tau_nom_ms:.4f} ms (L = {L_NOMINAL * 1e3:.2f} mH)")
-    print(f"Tau Hasil Fit (Data)   : {tau_fit_ms:.4f} ms (L = {l_fitted * 1e3:.2f} mH)")
-    print(f"Selisih Relatif Tau     : {tau_err_pct:.2f}%")
-    print(f"RMSE (vs Analitik)     : {rmse_nom:.5f} V | R^2 = {r2_nom:.5f}")
-    print(f"RMSE (vs Kurva Fit)    : {rmse_fit:.5f} V | R^2 = {r2_fit:.5f}")
-
-    # Membuat grafik perbandingan untuk laporan
-    PLOT_OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    t_ms = t_sec * 1e3
-
-    plt.figure(figsize=(8.5, 4.8))
-    plt.scatter(t_ms, v_meas, s=14, alpha=0.75, label="Data Terukur Arduino ($V_R$)")
-    plt.plot(
-        t_ms,
-        v_analytical,
-        "--",
-        linewidth=2.0,
-        label=f"Solusi Analitik ($\\tau$ = {tau_nom_ms:.3f} ms, RMSE = {rmse_nom:.4f} V)",
+    t_s, v_meas = load_capture_csv(args.csv_path)
+    metrics = validate_rl_ode(
+        t_s=t_s,
+        v_meas=v_meas,
+        r_ext_ohm=args.r_ext,
+        r_coil_ohm=args.r_coil,
+        l_henry_nominal=args.l_henry,
+        v_step_nominal=args.v_step,
     )
-    plt.plot(
-        t_ms,
-        v_fitted,
-        "-",
-        linewidth=1.8,
-        label=f"Fit Eksperimental ($\\tau$ = {tau_fit_ms:.3f} ms, $R^2$ = {r2_fit:.4f})",
+
+    print("=== First-Order RL ODE Validation (ESP-32S) ===")
+    print(f"Samples analyzed : {len(t_s)} (duration: {t_s[-1]:.6f} s)")
+    print(f"R_total          : {metrics['r_total_ohm']:.2f} Ohm (R_ext={metrics['r_ext_ohm']:.2f}, R_coil={metrics['r_coil_ohm']:.2f})")
+    print(f"Fitted V_step    : {metrics['v_step_fitted_V']:.4f} V (offset: {metrics['v_offset_fitted_V']:.4f} V)")
+    print(f"Fitted tau       : {metrics['tau_fitted_s']:.6e} s")
+    print(
+        f"Fitted L         : {metrics['L_fitted_H']:.6e} H "
+        f"({metrics['L_fitted_mH']:.3f} mH / {metrics['L_fitted_uH']:.2f} uH)"
     )
-    plt.title("Validasi Respons Undak Rangkaian RL: Solusi Analitik vs. Pengukuran")
-    plt.xlabel("Waktu (ms)")
-    plt.ylabel("Tegangan Resistor $V_R(t)$ (V)")
-    plt.grid(True, linestyle=":", alpha=0.6)
-    plt.legend()
-    plt.tight_layout()
-    plt.savefig(PLOT_OUT_PATH, dpi=300)
-    plt.close()
-    print(f"Grafik tersimpan di     : {PLOT_OUT_PATH}")
+    if metrics["L_nominal_H"] is not None:
+        print(f"Nominal L        : {metrics['L_nominal_H']:.6e} H (rel. error: {metrics['L_rel_error_pct']:.2f}%)")
+    print(f"Fit RMSE         : {metrics['rmse_V']:.6f} V | R^2: {metrics['r2']:.6f}")
 
 
 if __name__ == "__main__":
