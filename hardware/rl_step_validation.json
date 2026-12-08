@@ -1,0 +1,45 @@
+{
+  "head": {
+    "docType": "1",
+    "editorVersion": "6.5.42",
+    "newgId": true,
+    "c_para": {
+      "Prefix Start": "1",
+      "Title": "RL Circuit Step Response - ODE Validation",
+      "Author": "I-0163 (163251063)",
+      "Revision": "v1.0"
+    },
+    "x": 400,
+    "y": 300
+  },
+  "canvas": "CA~1000~750~#FFFFFF~yes~#CCCCCC~10~1000~1000~line~10~pixel~5~400~300",
+  "shape": [
+    "N~260~260~3~#000088~STEP_D2~gge1~start~260~260~Times New Roman~9pt~0~0",
+    "N~460~260~3~#000088~NODE_X~gge2~start~460~260~Times New Roman~9pt~0~0",
+    "N~620~260~3~#000088~ADC_A0~gge3~start~620~260~Times New Roman~9pt~0~0",
+    "W~260 260 310 260~#008800~1~0~none~gge10~0",
+    "W~410 260 480 260~#008800~1~0~none~gge11~0",
+    "W~480 260 520 260~#008800~1~0~none~gge12~0",
+    "W~600 260 640 260~#008800~1~0~none~gge13~0",
+    "W~480 260 480 300~#008800~1~0~none~gge14~0",
+    "W~480 380 480 420~#008800~1~0~none~gge15~0",
+    "W~480 260 400 260~#008800~1~0~none~gge16~0",
+    "W~400 260 400 300~#008800~1~0~none~gge17~0",
+    "W~400 380 400 420~#008800~1~0~none~gge18~0",
+    "W~400 420 480 420~#008800~1~0~none~gge19~0",
+    "W~440 420 440 450~#008800~1~0~none~gge20~0",
+    "J~480~260~2.5~#CC0000~gge21~0",
+    "J~400~260~2.5~#CC0000~gge22~0",
+    "J~440~420~2.5~#CC0000~gge23~0",
+    "LIB~360~260~package`AXIAL-0.4`~0~gge30~0~~0~yes~yes~~~#@$T~N~345~230~0~#000080~Times New Roman~9pt~normal~normal~0~L1 (100mH-1H)~gge31~0~start~1~#@$T~P~350~243~0~#000080~Times New Roman~9pt~normal~normal~0~L1~gge32~0~start~1~#@$P~show~0~1~310~260~180~gge33~0^^310~260^^M 310 260 h 20~#880000^^0~335~263~0~1~start~gge34~9pt~Times New Roman^^0~320~256~0~1~end~gge35~9pt~Times New Roman^^0~327~260~0~none~gge36~0~#880000#@$P~show~0~2~410~260~0~gge37~0^^410~260^^M 410 260 h -20~#880000^^0~385~263~0~2~end~gge38~9pt~Times New Roman^^0~400~256~0~2~start~gge39~9pt~Times New Roman^^0~393~260~0~none~gge40~0~#880000#@$A~M 330 260 A 7.5 7.5 0 1 1 345 260 A 7.5 7.5 0 1 1 360 260 A 7.5 7.5 0 1 1 375 260 A 7.5 7.5 0 1 1 390 260~#880000~1.5~0~none~gge41~0",
+    "LIB~480~340~package`AXIAL-0.4`~90~gge50~0~~0~yes~yes~~~#@$T~N~500~335~0~#000080~Times New Roman~9pt~normal~normal~0~R_ext (330R)~gge51~0~start~1~#@$T~P~500~350~0~#000080~Times New Roman~9pt~normal~normal~0~R1~gge52~0~start~1~#@$P~show~0~1~480~300~90~gge53~0^^480~300^^M 480 300 v 15~#880000^^0~483~320~270~1~start~gge54~9pt~Times New Roman^^0~476~308~270~1~end~gge55~9pt~Times New Roman^^0~480~312~0~none~gge56~0~#880000#@$P~show~0~2~480~380~270~gge57~0^^480~380^^M 480 380 v -15~#880000^^0~483~360~270~2~end~gge58~9pt~Times New Roman^^0~476~372~270~2~start~gge59~9pt~Times New Roman^^0~480~368~0~none~gge60~0~#880000#@$PL~480 315 486 319 474 326 486 333 474 340 486 347 474 354 480 358 480 365~#880000~1.5~0~none~gge61~0",
+    "LIB~560~260~package`AXIAL-0.4`~0~gge70~0~~0~yes~yes~~~#@$T~N~540~230~0~#000080~Times New Roman~9pt~normal~normal~0~R_prot (1k)~gge71~0~start~1~#@$T~P~550~243~0~#000080~Times New Roman~9pt~normal~normal~0~R2~gge72~0~start~1~#@$P~show~0~1~520~260~180~gge73~0^^520~260^^M 520 260 h 15~#880000^^0~540~263~0~1~start~gge74~9pt~Times New Roman^^0~528~256~0~1~end~gge75~9pt~Times New Roman^^0~532~260~0~none~gge76~0~#880000#@$P~show~0~2~600~260~0~gge77~0^^600~260^^M 600 260 h -15~#880000^^0~580~263~0~2~end~gge78~9pt~Times New Roman^^0~592~256~0~2~start~gge79~9pt~Times New Roman^^0~588~260~0~none~gge80~0~#880000#@$PL~535 260 539 254 546 266 553 254 560 266 567 254 574 266 578 260 585 260~#880000~1.5~0~none~gge81~0",
+    "LIB~400~340~package`DO-35`~270~gge90~0~~0~yes~yes~~~#@$T~N~330~335~0~#000080~Times New Roman~9pt~normal~normal~0~1N4148~gge91~0~start~1~#@$T~P~355~350~0~#000080~Times New Roman~9pt~normal~normal~0~D1~gge92~0~start~1~#@$P~show~0~1~400~300~90~gge93~0^^400~300^^M 400 300 v 25~#880000^^0~403~328~270~1~start~gge94~9pt~Times New Roman^^0~396~310~270~1~end~gge95~9pt~Times New Roman^^0~400~322~0~none~gge96~0~#880000#@$P~show~0~2~400~380~270~gge97~0^^400~380^^M 400 380 v -25~#880000^^0~403~352~270~2~end~gge98~9pt~Times New Roman^^0~396~370~270~2~start~gge99~9pt~Times New Roman^^0~400~358~0~none~gge100~0~#880000#@$PG~400 325 390 345 410 345~#880000~1.5~0~#880000~gge101~0#@$PL~390 325 410 325~#880000~2~0~none~gge102~0",
+    "LIB~440~465~package`none`~0~gge110~0~~0~yes~yes~~~#@$T~N~428~485~0~#000080~Times New Roman~9pt~normal~normal~0~GND~gge111~0~start~1~#@$P~hide~0~1~440~450~90~gge112~0^^440~450^^M 440 450 v 10~#880000^^0~443~463~270~1~start~gge113~9pt~Times New Roman^^0~436~455~270~1~end~gge114~9pt~Times New Roman^^0~440~457~0~none~gge115~0~#880000#@$PL~428 460 452 460~#880000~1.5~0~none~gge116~0#@$PL~432 465 448 465~#880000~1.5~0~none~gge117~0#@$PL~436 470 444 470~#880000~1.5~0~none~gge118~0",
+    "LIB~230~260~package`HDR-M-2.54_1x3`~0~gge120~0~~0~yes~yes~~~#@$T~N~185~220~0~#000080~Times New Roman~9pt~normal~normal~0~Arduino Nano~gge121~0~start~1~#@$T~P~185~233~0~#000080~Times New Roman~9pt~normal~normal~0~J1~gge122~0~start~1~#@$R~185~245~45~65~0~0~#880000~1.5~0~none~gge123~0#@$P~show~0~1~260~260~0~gge124~0^^260~260^^M 260 260 h -30~#880000^^0~225~263~0~D2~end~gge125~9pt~Times New Roman^^0~245~256~0~1~start~gge126~9pt~Times New Roman^^0~233~260~0~none~gge127~0~#880000#@$P~show~0~2~260~280~0~gge128~0^^260~280^^M 260 280 h -30~#880000^^0~225~283~0~A0~end~gge129~9pt~Times New Roman^^0~245~276~0~2~start~gge130~9pt~Times New Roman^^0~233~280~0~none~gge131~0~#880000#@$P~show~0~3~260~300~0~gge132~0^^260~300^^M 260 300 h -30~#880000^^0~225~303~0~GND~end~gge133~9pt~Times New Roman^^0~245~296~0~3~start~gge134~9pt~Times New Roman^^0~233~300~0~none~gge135~0~#880000",
+    "W~260 300 440 300~#008800~1~0~none~gge140~0",
+    "W~440 300 440 420~#008800~1~0~none~gge141~0",
+    "W~260 280 640 280~#008800~1~0~none~gge142~0",
+    "W~640 260 640 280~#008800~1~0~none~gge143~0"
+  ]
+}
