@@ -37,6 +37,14 @@ python -m streamlit run analysis/app.py --server.port 8502
 
 Saat aplikasi dibuka, masukkan kunci mode (`RC`, `RL`, `RLC`, atau kunci mode rahasia seperti `SECRET`, `I-0163`, `39`, `MIKU`) pada layar gerbang masuk.
 
+## Grafik Validasi & Residual
+
+### Respons Tegangan (`Step Response`)
+![Step Response Chart](assets/2026-12-10T14-04_chart_step.png)
+
+### Residual Error (`Terukur - Fit`)
+![Residual Error Chart](assets/2026-12-10T14-04_chart_residual.png)
+
 ## Ringkasan Validasi & Metrik
 
 * **Konstanta waktu ($\tau$):** Mengukur laju respons sistem orde-1 ($\tau = RC$ pada RC; $\tau = L / R_{\text{total}}$ pada RL), dengan acuan $1\tau \approx 63.2\%$, $3\tau \approx 95.0\%$, dan $5\tau \approx 99.3\%$ menuju *steady-state*.
